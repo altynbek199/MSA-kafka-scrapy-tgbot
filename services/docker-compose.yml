@@ -1,0 +1,87 @@
+services:
+  web:
+    restart: on-failure
+    build:
+      context: web/
+      dockerfile: Dockerfile
+    container_name: "web"
+    ports:
+      - "8000:8000"
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: $KAFKA_BOOTSTRAP_SERVERS
+      WEB_TOPIC: $WEB_TOPIC
+      CURRENCY_TOPIC: $CURRENCY_TOPIC
+      REDIS_HOST: $REDIS_HOST
+      REDIS_PORT: $REDIS_PORT
+    command: uvicorn main:app --reload --host 0.0.0.0 --port 8000
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  currency:
+    restart: on-failure
+    build:
+      context: currency/
+      dockerfile: currency/Dockerfile
+    container_name: "currency"
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: $KAFKA_BOOTSTRAP_SERVERS
+      WEB_TOPIC: $WEB_TOPIC
+      CURRENCY_TOPIC: $CURRENCY_TOPIC
+      REDIS_HOST: $REDIS_HOST
+      REDIS_PORT: $REDIS_PORT
+    command: python main.py
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  bot:
+    restart: on-failure
+    build:
+      context: notify/
+      dockerfile: app/Dockerfile
+    container_name: "notify"
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: $KAFKA_BOOTSTRAP_SERVERS
+      CURRENCY_TOPIC: $CURRENCY_TOPIC
+      BOT_TOKEN: $BOT_TOKEN
+    command: python main.py
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  zookeeper:
+    image: 'zookeeper:latest'
+    container_name: zookeeper
+    ports:
+      - '2181:2181'
+    environment:
+      - ALLOW_ANONYMOUS_LOGIN=yes
+  
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: kafka
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+    depends_on:
+      - zookeeper
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "9092"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis
+    container_name: redis
+    environment:
+      REDIS_HOST: redis
+    ports:
+      - "6379:6379"

@@ -1,0 +1,17 @@
+[project]
+name = "notify"
+version = "0.1.0"
+description = ""
+authors = [
+    {name = "altynbek199",email = "coldman855@gmail.com"}
+]
+requires-python = ">=3.13,<3.15"
+dependencies = [
+    "aiogram (>=3.27.0,<4.0.0)",
+    "aiokafka (>=0.13.0,<0.14.0)"
+]
+
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
